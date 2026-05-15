@@ -1,0 +1,21 @@
+name: glb_stream
+description: A pure-Dart streaming parser for glTF 2.0 binary container (.glb) files. Yields header + JSON chunk + binary chunk progressively from any Stream of bytes.
+version: 0.1.0
+homepage: https://github.com/aki1770-del/glb_stream
+repository: https://github.com/aki1770-del/glb_stream
+issue_tracker: https://github.com/aki1770-del/glb_stream/issues
+
+environment:
+  sdk: ^3.0.0
+
+dependencies:
+
+dev_dependencies:
+  test: ^1.24.0
+  lints: ^4.0.0
+
+topics:
+  - 3d
+  - gltf
+  - glb
+  - streaming
