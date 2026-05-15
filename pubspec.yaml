@@ -15,7 +15,7 @@ dev_dependencies:
   lints: ^4.0.0
 
 topics:
-  - 3d
+  - graphics
   - gltf
   - glb
   - streaming
