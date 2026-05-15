@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:glb_stream/glb_stream.dart';
@@ -70,8 +71,8 @@ void main() {
       expect(header.version, 2);
       expect(header.length, glb.length);
       final json = events[1] as GlbJsonChunk;
-      expect(json.document['asset'], isA<Map>());
-      expect((json.document['asset'] as Map)['version'], '2.0');
+      expect(json.document['asset'], isA<Map<String, dynamic>>());
+      expect((json.document['asset'] as Map<String, dynamic>)['version'], '2.0');
     });
 
     test('parses a GLB with a binary chunk', () async {
@@ -104,8 +105,11 @@ void main() {
       final events = await parser.parse(_chunkStream(glb, 17)).toList();
 
       final binEvents = events.whereType<GlbBinaryChunkData>().toList();
-      expect(binEvents.length, greaterThan(10),
-          reason: 'parser should emit multiple slices, not buffer the whole BIN');
+      expect(
+        binEvents.length,
+        greaterThan(10),
+        reason: 'parser should emit multiple slices, not buffer the whole BIN',
+      );
 
       final reassembled = <int>[];
       for (final ev in binEvents) {
@@ -130,6 +134,40 @@ void main() {
         parser.parse(_chunkStream(tooShort, 4)).toList(),
         throwsA(isA<GlbParseException>()),
       );
+    });
+
+    test('parses Khronos Box.glb sample asset progressively', () async {
+      // Real-world fixture from the Khronos glTF-Sample-Assets repository
+      // (CC0 public domain). Box.glb is a minimal valid GLB containing a
+      // single textured cube — well below the size threshold where streaming
+      // matters, but provides a sanity-check that the parser handles real
+      // glTF documents from the canonical conformance source.
+      final file = File('test/fixtures/Box.glb');
+      if (!file.existsSync()) {
+        markTestSkipped('test/fixtures/Box.glb not present; download from '
+            'https://github.com/KhronosGroup/glTF-Sample-Assets');
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      // Slice into 200-byte chunks to exercise the streaming path on a real GLB.
+      final parser = GlbStreamParser();
+      final events = await parser.parse(_chunkStream(bytes, 200)).toList();
+
+      final header = events.first as GlbHeader;
+      expect(header.version, 2);
+      expect(header.length, bytes.length);
+
+      final json = events[1] as GlbJsonChunk;
+      expect(json.document.containsKey('asset'), isTrue);
+      expect(json.document.containsKey('scenes'), isTrue);
+      expect(json.document.containsKey('meshes'), isTrue);
+
+      // Box.glb has a non-trivial BIN chunk (mesh data); reassemble + verify.
+      final binEvents = events.whereType<GlbBinaryChunkData>().toList();
+      expect(binEvents, isNotEmpty);
+      final reassembled = BytesBuilder()
+        ..add(binEvents.expand((e) => e.bytes).toList());
+      expect(reassembled.length, binEvents.first.totalLength);
     });
 
     test('rejects wrong JSON chunk type', () async {
